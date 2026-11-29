@@ -1,625 +1,141 @@
-/**
- * Bubble Pop Game Implementation (Originally Wall Breaker)
- * A classic breakout-style game using the new component system
- * This preserves ALL the original game logic and workings
- */
+import { mountGame, text, rand } from '../../assets/portal.js';
 
-export class BubblePopGame {
-  constructor(gameContainer) {
-    this.container = gameContainer;
-    this.canvas = gameContainer.getCanvas();
-    this.ctx = gameContainer.getContext();
-    
-    // Game state
-    this.gameState = 'menu'; // menu, playing, paused, gameOver
-    this.score = 0;
-    this.lives = 3;
-    this.level = 1;
-    this.paused = false;
-    this.respawning = false;
-    
-    // Game settings
-    this.scale = 20;
-    this.rows = this.canvas.height / this.scale;
-    this.cols = this.canvas.width / this.scale;
-    this.paddleSpeed = 0.5;
-    
-    // Game objects
-    this.paddle = { width: 6, height: 1, x: Math.floor(this.cols/2 - 3), y: this.rows - 2 };
-    this.ball = { x: this.cols/2, y: this.rows-3, dx: 0.15, dy: -0.15, size: 1 };
-    
-    // Bricks
-    this.brickRows = 6;
-    this.brickCols = 10;
-    this.bricks = [];
-    this.brickColors = ['#ff0000', '#ff8000', '#ffff00', '#00ff00', '#00ffff', '#ff00ff'];
-    
-    // Game loop
-    this.gameLoop = null;
-    this.lastUpdate = 0;
-    
-    // Input handling
-    this.keys = new Set();
-    this.setupInputHandling();
-    
-    // Bind methods
-    this.update = this.update.bind(this);
-    this.render = this.render.bind(this);
-    this.gameOver = this.gameOver.bind(this);
-  }
-  
-  /**
-   * Initialize the game
-   */
-  async init() {
-    console.log('Initializing Bubble Pop game...');
-    
-    // Setup canvas
-    this.setupCanvas();
-    
-    // Setup game container events
-    this.setupGameEvents();
-    
-    // Initialize game
-    this.initBricks();
-    this.resetBall();
-    
-    // Start game loop
-    this.startGameLoop();
-    
-    // Show menu
-    this.showMenu();
-    
-    console.log('Bubble Pop game initialized successfully');
-  }
-  
-  /**
-   * Setup canvas and context
-   */
-  setupCanvas() {
-    this.canvas.width = this.container.config.canvasWidth;
-    this.canvas.height = this.container.config.canvasHeight;
-    
-    // Set canvas style for pixel-perfect rendering
-    this.canvas.style.imageRendering = 'pixelated';
-    this.canvas.style.imageRendering = '-moz-crisp-edges';
-    this.ctx.imageSmoothingEnabled = false;
-    
-    // Recalculate rows and cols for new canvas size
-    this.rows = this.canvas.height / this.scale;
-    this.cols = this.canvas.width / this.scale;
-  }
-  
-  /**
-   * Setup game events
-   */
-  setupGameEvents() {
-    // Listen for game container events
-    this.container.on('keydown', (e) => this.handleKeyDown(e));
-    this.container.on('keyup', (e) => this.handleKeyUp(e));
-    this.container.on('touchcontrol', (data) => this.handleTouchControl(data));
-    
-    // Listen for pause/resume
-    this.container.on('pause', () => this.pause());
-    this.container.on('resume', () => this.resume());
-  }
-  
-  /**
-   * Setup input handling
-   */
-  setupInputHandling() {
-    // Prevent default behavior for arrow keys
-    document.addEventListener('keydown', (e) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
-        e.preventDefault();
-      }
-    });
-  }
-  
-  /**
-   * Handle key down events
-   */
-  handleKeyDown(e) {
-    if (this.gameState !== 'playing') return;
-    
-    const key = e.key;
-    
-    switch (key) {
-      case 'ArrowLeft':
-        this.keys.add('left');
-        break;
-      case 'ArrowRight':
-        this.keys.add('right');
-        break;
-      case 'p':
-      case 'P':
-        this.togglePause();
-        break;
-      case 'r':
-      case 'R':
-        this.reset();
-        break;
-      case ' ':
-        this.togglePause();
-        break;
+const W = 480, H = 640, PY = 600, PH = 12, BR = 7, R = 22;
+const COLORS = ['#ff4f6a', '#ff9a3d', '#ffd23d', '#39ff7a', '#3de1ff', '#b06bff'];
+
+// Pre-render one shiny bubble sprite per colour (cheap to draw every frame).
+const sprites = COLORS.map(c => {
+  const k = 3, cv = document.createElement('canvas'); cv.width = cv.height = R * 2 * k;
+  const x = cv.getContext('2d'); x.scale(k, k);
+  const gr = x.createRadialGradient(R * 0.7, R * 0.6, 2, R, R, R);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, c); gr.addColorStop(1, c + '55');
+  x.fillStyle = gr; x.beginPath(); x.arc(R, R, R - 1, 0, 7); x.fill();
+  x.strokeStyle = c; x.lineWidth = 2; x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.ellipse(R * 0.62, R * 0.55, 5, 3, -0.6, 0, 7); x.fill();
+  return cv;
+});
+
+let parts = [], paddle, ball, bubbles, score, lives, level, speed, paddleW, pointerX, serveT;
+
+function buildLevel() {
+  bubbles = [];
+  const rows = Math.min(4 + level, 8);
+  for (let r = 0; r < rows; r++) {
+    const odd = r % 2, n = odd ? 7 : 8;
+    for (let c = 0; c < n; c++) {
+      // a few patterns so levels look different
+      if (level % 3 === 2 && (c + r) % 3 === 0) continue;
+      if (level % 3 === 0 && r > 1 && (c === 3 || c === 4) && !odd) continue;
+      const hp = level > 2 && r < Math.floor(level / 2) ? 2 : 1;
+      bubbles.push({ x: 30 + c * 60 + odd * 30, y: 70 + r * 46, c: (r + level) % COLORS.length, hp, wob: rand(0, 6) });
     }
-  }
-  
-  /**
-   * Handle key up events
-   */
-  handleKeyUp(e) {
-    const key = e.key;
-    
-    switch (key) {
-      case 'ArrowLeft':
-        this.keys.delete('left');
-        break;
-      case 'ArrowRight':
-        this.keys.delete('right');
-        break;
-    }
-  }
-  
-  /**
-   * Handle touch controls
-   */
-  handleTouchControl(data) {
-    if (this.gameState !== 'playing') return;
-    
-    const key = data.key;
-    
-    switch (key) {
-      case 'ArrowLeft':
-        this.keys.add('left');
-        setTimeout(() => this.keys.delete('left'), 100);
-        break;
-      case 'ArrowRight':
-        this.keys.add('right');
-        setTimeout(() => this.keys.delete('right'), 100);
-        break;
-      case ' ':
-        this.togglePause();
-        break;
-    }
-  }
-  
-  /**
-   * Initialize bricks
-   */
-  initBricks() {
-    this.bricks.length = 0;
-    for (let r = 0; r < this.brickRows; r++) {
-      for (let c = 0; c < this.brickCols; c++) {
-        this.bricks.push({ 
-          x: 2 + c * 4, 
-          y: 2 + r * 2, 
-          w: 3, 
-          h: 1, 
-          alive: true, 
-          color: this.brickColors[r % this.brickColors.length] 
-        });
-      }
-    }
-  }
-  
-  /**
-   * Reset ball
-   */
-  resetBall() {
-    this.ball.x = this.cols/2;
-    this.ball.y = this.rows-3;
-    this.ball.dx = 0.15;
-    this.ball.dy = -0.15;
-    this.respawning = false;
-  }
-  
-  /**
-   * Start the game loop
-   */
-  startGameLoop() {
-    this.gameLoop = setInterval(() => {
-      this.update();
-    }, 16); // 60 FPS - original speed
-  }
-  
-  /**
-   * Stop the game loop
-   */
-  stopGameLoop() {
-    if (this.gameLoop) {
-      clearInterval(this.gameLoop);
-      this.gameLoop = null;
-    }
-  }
-  
-  /**
-   * Update game state
-   */
-  update() {
-    if (this.gameState !== 'playing' || this.paused) return;
-    
-    // Update paddle movement
-    this.updatePaddle();
-    
-    // Update ball movement
-    this.updateBall();
-    
-    // Check collisions
-    this.checkCollisions();
-    
-    // Check win/lose conditions
-    this.checkGameState();
-    
-    // Render
-    this.render();
-  }
-  
-  /**
-   * Update paddle movement
-   */
-  updatePaddle() {
-    if (this.keys.has('left') && this.paddle.x > 0) {
-      this.paddle.x -= this.paddleSpeed;
-    }
-    if (this.keys.has('right') && this.paddle.x < this.cols - this.paddle.width) {
-      this.paddle.x += this.paddleSpeed;
-    }
-  }
-  
-  /**
-   * Update ball movement
-   */
-  updateBall() {
-    if (this.respawning) return;
-    
-    this.ball.x += this.ball.dx;
-    this.ball.y += this.ball.dy;
-    
-    // Wall collisions
-    if (this.ball.x <= 0 || this.ball.x >= this.cols - this.ball.size) {
-      this.ball.dx *= -1;
-    }
-    if (this.ball.y <= 0) {
-      this.ball.dy *= -1;
-    }
-    
-    // Ball fell off screen
-    if (this.ball.y >= this.rows) {
-      this.lives--;
-      this.container.updateLives(this.lives);
-      
-      if (this.lives <= 0) {
-        this.gameOver();
-        return;
-      }
-      
-      this.respawning = true;
-      setTimeout(() => this.resetBall(), 1000);
-    }
-  }
-  
-  /**
-   * Check collisions
-   */
-  checkCollisions() {
-    // Paddle collision
-    if (this.ball.y + this.ball.size >= this.paddle.y && 
-        this.ball.x >= this.paddle.x && 
-        this.ball.x < this.paddle.x + this.paddle.width) {
-      this.ball.dy *= -1;
-      
-      // Adjust ball direction based on where it hits paddle
-      const hitPos = (this.ball.x - this.paddle.x) / this.paddle.width;
-      this.ball.dx = (hitPos - 0.5) * 0.3;
-    }
-    
-    // Brick collisions
-    for (let i = this.bricks.length - 1; i >= 0; i--) {
-      const brick = this.bricks[i];
-      if (!brick.alive) continue;
-      
-      if (this.ball.x < brick.x + brick.w &&
-          this.ball.x + this.ball.size > brick.x &&
-          this.ball.y < brick.y + brick.h &&
-          this.ball.y + this.ball.size > brick.y) {
-        
-        // Ball collision
-        brick.alive = false;
-        this.ball.dy *= -1;
-        
-        // Score
-        this.score += 10;
-        this.container.updateScore(this.score);
-        
-        // Remove brick
-        this.bricks.splice(i, 1);
-        
-        // Check for level completion
-        if (this.bricks.length === 0) {
-          this.levelComplete();
-        }
-        
-        break;
-      }
-    }
-  }
-  
-  /**
-   * Check game state
-   */
-  checkGameState() {
-    // Check if all bricks are destroyed
-    if (this.bricks.length === 0) {
-      this.levelComplete();
-    }
-  }
-  
-  /**
-   * Handle level completion
-   */
-  levelComplete() {
-    this.level++;
-    this.container.updateLives(this.level);
-    
-    // Increase difficulty
-    this.ball.dx *= 1.1;
-    this.ball.dy *= 1.1;
-    
-    // Reset level
-    this.initBricks();
-    this.resetBall();
-    
-    // Show level complete message
-    this.container.showStatus(`Level ${this.level - 1} Complete!`, 'success');
-    setTimeout(() => this.container.hideStatus(), 2000);
-  }
-  
-  /**
-   * Render the game
-   */
-  render() {
-    // Clear canvas
-    this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    
-    // Draw bricks
-    this.drawBricks();
-    
-    // Draw paddle
-    this.drawPaddle();
-    
-    // Draw ball
-    this.drawBall();
-    
-    // Draw UI
-    this.drawUI();
-  }
-  
-  /**
-   * Draw bricks
-   */
-  drawBricks() {
-    this.bricks.forEach(brick => {
-      if (brick.alive) {
-        this.ctx.fillStyle = brick.color;
-        this.ctx.fillRect(
-          brick.x * this.scale,
-          brick.y * this.scale,
-          brick.w * this.scale,
-          brick.h * this.scale
-        );
-        
-        // Brick border
-        this.ctx.strokeStyle = '#fff';
-        this.ctx.lineWidth = 1;
-        this.ctx.strokeRect(
-          brick.x * this.scale,
-          brick.y * this.scale,
-          brick.w * this.scale,
-          brick.h * this.scale
-        );
-      }
-    });
-  }
-  
-  /**
-   * Draw paddle
-   */
-  drawPaddle() {
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.fillRect(
-      this.paddle.x * this.scale,
-      this.paddle.y * this.scale,
-      this.paddle.width * this.scale,
-      this.paddle.height * this.scale
-    );
-  }
-  
-  /**
-   * Draw ball
-   */
-  drawBall() {
-    this.ctx.fillStyle = '#fff';
-    this.ctx.beginPath();
-    this.ctx.arc(
-      this.ball.x * this.scale + this.ball.size * this.scale / 2,
-      this.ball.y * this.scale + this.ball.size * this.scale / 2,
-      this.ball.size * this.scale / 2,
-      0,
-      2 * Math.PI
-    );
-    this.ctx.fill();
-  }
-  
-  /**
-   * Draw UI elements
-   */
-  drawUI() {
-    // Draw score
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.font = '16px monospace';
-    this.ctx.textAlign = 'left';
-    this.ctx.fillText(`Score: ${this.score}`, 10, 20);
-    this.ctx.fillText(`Lives: ${this.lives}`, 10, 40);
-    this.ctx.fillText(`Level: ${this.level}`, 10, 60);
-    
-    // Draw instructions
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.font = '14px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('Left/Right Arrows or Mouse: Move Paddle', this.canvas.width / 2, this.canvas.height - 40);
-    this.ctx.fillText('P: Pause, R: Reset', this.canvas.width / 2, this.canvas.height - 20);
-  }
-  
-  /**
-   * Show the main menu
-   */
-  showMenu() {
-    this.gameState = 'menu';
-    this.render();
-    
-    // Draw menu text
-    this.ctx.fillStyle = '#ff0';
-    this.ctx.font = '32px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('BUBBLE POP', this.canvas.width / 2, this.canvas.height / 2 - 60);
-    
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.font = '18px monospace';
-    this.ctx.fillText('Press SPACE to start', this.canvas.width / 2, this.canvas.height / 2 - 20);
-    this.ctx.fillText('Break all the bubbles!', this.canvas.width / 2, this.canvas.height / 2 + 10);
-    this.ctx.fillText('Use arrow keys to move paddle', this.canvas.width / 2, this.canvas.height / 2 + 40);
-    
-    // Listen for space key to start
-    const startHandler = (e) => {
-      if (e.key === ' ') {
-        this.startGame();
-        document.removeEventListener('keydown', startHandler);
-      }
-    };
-    document.addEventListener('keydown', startHandler);
-  }
-  
-  /**
-   * Start the game
-   */
-  startGame() {
-    this.gameState = 'playing';
-    this.resetGame();
-    this.container.getCanvas().focus();
-  }
-  
-  /**
-   * Reset game state
-   */
-  resetGame() {
-    this.score = 0;
-    this.lives = 3;
-    this.level = 1;
-    this.paused = false;
-    this.respawning = false;
-    
-    this.initBricks();
-    this.resetBall();
-    
-    // Update displays
-    this.container.updateScore(this.score);
-    this.container.updateLives(this.lives);
-  }
-  
-  /**
-   * Pause the game
-   */
-  pause() {
-    if (this.gameState === 'playing') {
-      this.paused = true;
-      this.container.showStatus('Game Paused - Press P to resume', 'warning');
-    }
-  }
-  
-  /**
-   * Resume the game
-   */
-  resume() {
-    if (this.gameState === 'playing') {
-      this.paused = false;
-      this.container.hideStatus();
-    }
-  }
-  
-  /**
-   * Toggle pause state
-   */
-  togglePause() {
-    if (this.paused) {
-      this.resume();
-    } else {
-      this.pause();
-    }
-  }
-  
-  /**
-   * Reset current level
-   */
-  reset() {
-    this.initBricks();
-    this.resetBall();
-  }
-  
-  /**
-   * Handle game over
-   */
-  gameOver() {
-    this.gameState = 'gameOver';
-    this.stopGameLoop();
-    
-    // Show game over screen
-    this.render();
-    
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    
-    this.ctx.fillStyle = '#f00';
-    this.ctx.font = '32px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('GAME OVER', this.canvas.width / 2, this.canvas.height / 2 - 40);
-    
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = '20px monospace';
-    this.ctx.fillText(`Final Score: ${this.score}`, this.canvas.width / 2, this.canvas.height / 2);
-    this.ctx.fillText(`Level Reached: ${this.level}`, this.canvas.width / 2, this.canvas.height / 2 + 30);
-    
-    this.ctx.font = '16px monospace';
-    this.ctx.fillText('Press SPACE to play again', this.canvas.width / 2, this.canvas.height / 2 + 70);
-    this.ctx.fillText('Press H to go home', this.canvas.width / 2, this.canvas.height / 2 + 100);
-    
-    // Listen for restart or home
-    const gameOverHandler = (e) => {
-      if (e.key === ' ') {
-        this.startGame();
-        document.removeEventListener('keydown', gameOverHandler);
-      } else if (e.key === 'h' || e.key === 'H') {
-        window.location.href = '../../index.html';
-      }
-    };
-    document.addEventListener('keydown', gameOverHandler);
-  }
-  
-  /**
-   * Restart the game
-   */
-  restart() {
-    this.startGame();
-  }
-  
-  /**
-   * Cleanup resources
-   */
-  destroy() {
-    this.stopGameLoop();
-    // Remove any event listeners
   }
 }
+function serve() {
+  paddleW = Math.max(56, 90 - level * 3);
+  ball = { x: paddle.x, y: PY - BR - 1, vx: 0, vy: 0, stuck: true };
+  serveT = 0;
+}
+function launch() {
+  if (!ball.stuck) return;
+  const a = rand(-0.5, 0.5);
+  ball.vx = Math.sin(a) * speed; ball.vy = -Math.cos(a) * speed; ball.stuck = false;
+  g.sfx.blip();
+}
+function pop(b) {
+  for (let i = 0; i < 12; i++) {
+    const a = rand(0, Math.PI * 2), s = rand(60, 220);
+    parts.push({ x: b.x + Math.cos(a) * R * 0.6, y: b.y + Math.sin(a) * R * 0.6, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.7), r: rand(2, 5), c: COLORS[b.c] });
+  }
+  g.sfx.pop();
+}
 
-export default BubblePopGame;
+const g = mountGame({
+  id: 'bubble-pop', title: 'Bubble Pop', accent: '#3de1ff', width: W, height: H,
+  hud: [{ key: 'score', label: 'Score' }, { key: 'lives', label: 'Lives', value: 3 }, { key: 'level', label: 'Level', value: 1 }],
+  intro: 'Bounce the ball off your paddle to pop every bubble. Don’t let it fall!',
+  help: 'Mouse or ← → to move · Space or click to launch · P to pause',
+  pad: { type: 'lr', buttons: [{ id: 'action', label: 'LAUNCH' }] },
+  start() {
+    score = 0; lives = 3; level = 1; parts = []; speed = 360;
+    paddle = { x: W / 2 }; pointerX = null;
+    buildLevel(); serve();
+    g.hud('score', 0); g.hud('lives', 3); g.hud('level', 1);
+  },
+  onButton(id) { if (id === 'action' || id === 'tap') launch(); },
+  onPointer(type, x) { if (type !== 'up') pointerX = x; else pointerX = null; },
+
+  update(dt) {
+    // paddle: follow finger/mouse, or keys/buttons
+    const key = (g.held.has('left') ? -1 : 0) + (g.held.has('right') ? 1 : 0);
+    if (key) { paddle.x += key * 520 * dt; pointerX = null; }
+    else if (pointerX != null) paddle.x += (pointerX - paddle.x) * Math.min(1, dt * 25);
+    paddle.x = Math.max(paddleW / 2, Math.min(W - paddleW / 2, paddle.x));
+
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; }
+    parts = parts.filter(p => p.life > 0);
+    for (const b of bubbles) b.wob += dt * 2;
+
+    if (ball.stuck) { ball.x = paddle.x; if ((serveT += dt) > 3) launch(); return; }
+
+    const steps = Math.ceil(speed * dt / 4);
+    for (let s = 0; s < steps; s++) {
+      ball.x += ball.vx * dt / steps; ball.y += ball.vy * dt / steps;
+      if (ball.x < BR) { ball.x = BR; ball.vx = Math.abs(ball.vx); g.sfx.hit(); }
+      if (ball.x > W - BR) { ball.x = W - BR; ball.vx = -Math.abs(ball.vx); g.sfx.hit(); }
+      if (ball.y < BR) { ball.y = BR; ball.vy = Math.abs(ball.vy); g.sfx.hit(); }
+      // paddle: bounce angle depends on where the ball hits
+      if (ball.vy > 0 && ball.y + BR >= PY && ball.y + BR <= PY + PH + 6 && Math.abs(ball.x - paddle.x) <= paddleW / 2 + BR) {
+        const off = (ball.x - paddle.x) / (paddleW / 2);
+        const a = Math.max(-1, Math.min(1, off)) * 1.05;
+        ball.vx = Math.sin(a) * speed; ball.vy = -Math.cos(a) * speed; ball.y = PY - BR;
+        g.sfx.tone(330, 0.05, 'square', 0.04);
+      }
+      for (const b of bubbles) {
+        const dx = ball.x - b.x, dy = ball.y - b.y, d = Math.hypot(dx, dy);
+        if (d < R + BR) {
+          const nx = dx / d, ny = dy / d, dot = ball.vx * nx + ball.vy * ny;
+          if (dot < 0) { ball.vx -= 2 * dot * nx; ball.vy -= 2 * dot * ny; }
+          ball.x = b.x + nx * (R + BR + 0.5); ball.y = b.y + ny * (R + BR + 0.5);
+          if (--b.hp <= 0) { b.dead = true; pop(b); score += 10 * level; } else { g.sfx.hit(); score += 2; }
+          g.hud('score', score);
+          break;
+        }
+      }
+      if (bubbles.some(b => b.dead)) bubbles = bubbles.filter(b => !b.dead);
+    }
+    // keep the ball from going too flat
+    if (Math.abs(ball.vy) < speed * 0.25) { ball.vy = Math.sign(ball.vy || -1) * speed * 0.25; const k = speed / Math.hypot(ball.vx, ball.vy); ball.vx *= k; ball.vy *= k; }
+
+    if (ball.y > H + 20) {
+      g.hud('lives', --lives); g.sfx.bad();
+      if (lives <= 0) return g.end({ score, text: `You reached level ${level}.` });
+      serve();
+    }
+    if (!bubbles.length) {
+      level++; speed = Math.min(560, 360 + (level - 1) * 25);
+      score += 100 * level; g.hud('score', score); g.hud('level', level);
+      g.sfx.levelUp(); g.toast(`Level ${level}!`);
+      buildLevel(); serve();
+    }
+  },
+
+  draw(ctx) {
+    const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#071428'); bg.addColorStop(1, '#03050b');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    if (!bubbles) { level = 1; buildLevel(); }
+    for (const b of bubbles) {
+      const s = 1 + Math.sin(b.wob) * 0.03;
+      ctx.drawImage(sprites[b.c], b.x - R * s, b.y - R * s, R * 2 * s, R * 2 * s);
+      if (b.hp > 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y, R + 3, 0, 7); ctx.stroke(); }
+    }
+    for (const p of parts) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (!paddle) return;
+    ctx.fillStyle = '#3de1ff'; ctx.shadowColor = '#3de1ff'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.roundRect(paddle.x - paddleW / 2, PY, paddleW, PH, 6); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, BR, 0, 7); ctx.fill();
+    if (ball.stuck && g.state === 'playing') text(ctx, document.body.classList.contains('touch') ? 'TAP TO LAUNCH' : 'SPACE TO LAUNCH', W / 2, 420, { size: 12, color: '#ffc53d' });
+  },
+});

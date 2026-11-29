@@ -1,614 +1,146 @@
-/**
- * Pipe Dream Game Implementation
- * A pipe connection puzzle game using the new component system
- */
+import { mountGame, text } from '../../assets/portal.js';
+import { makePuzzle, evaluate as evalPath, isNum } from './puzzle.js';
 
-export class PipeDreamGame {
-  constructor(gameContainer) {
-    this.container = gameContainer;
-    this.canvas = gameContainer.getCanvas();
-    this.ctx = gameContainer.getContext();
-    
-    // Game state
-    this.gameState = 'menu'; // menu, playing, paused, gameOver
-    this.score = 0;
-    this.level = 1;
-    this.timeLeft = 60; // seconds
-    
-    // Game settings
-    this.gridSize = 8;
-    this.tileSize = 40;
-    this.pipes = [];
-    this.flowPath = [];
-    
-    // Game loop
-    this.gameLoop = null;
-    this.lastUpdate = 0;
-    
-    // Input handling
-    this.selectedPipe = null;
-    this.setupInputHandling();
-    
-    // Bind methods
-    this.update = this.update.bind(this);
-    this.render = this.render.bind(this);
-    this.gameOver = this.gameOver.bind(this);
-  }
-  
-  /**
-   * Initialize the game
-   */
-  async init() {
-    console.log('Initializing Pipe Dream game...');
-    
-    // Setup canvas
-    this.setupCanvas();
-    
-    // Setup game container events
-    this.setupGameEvents();
-    
-    // Initialize game board
-    this.initializeBoard();
-    
-    // Start game loop
-    this.startGameLoop();
-    
-    // Show menu
-    this.showMenu();
-    
-    console.log('Pipe Dream game initialized successfully');
-  }
-  
-  /**
-   * Setup canvas and context
-   */
-  setupCanvas() {
-    this.canvas.width = this.container.config.canvasWidth;
-    this.canvas.height = this.container.config.canvasHeight;
-    
-    // Set canvas style for pixel-perfect rendering
-    this.canvas.style.imageRendering = 'pixelated';
-    this.canvas.style.imageRendering = '-moz-crisp-edges';
-    this.ctx.imageSmoothingEnabled = false;
-  }
-  
-  /**
-   * Setup game events
-   */
-  setupGameEvents() {
-    // Listen for game container events
-    this.container.on('keydown', (e) => this.handleKeyDown(e));
-    this.container.on('keyup', (e) => this.handleKeyUp(e));
-    this.container.on('touchcontrol', (data) => this.handleTouchControl(data));
-    
-    // Listen for pause/resume
-    this.container.on('pause', () => this.pause());
-    this.container.on('resume', () => this.resume());
-  }
-  
-  /**
-   * Setup input handling
-   */
-  setupInputHandling() {
-    // Mouse events for pipe selection and rotation
-    this.canvas.addEventListener('click', (e) => this.handleClick(e));
-    this.canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
-  }
-  
-  /**
-   * Handle key down events
-   */
-  handleKeyDown(e) {
-    if (this.gameState !== 'playing') return;
-    
-    const key = e.key;
-    
-    switch (key) {
-      case ' ':
-        this.togglePause();
-        break;
-      case 'r':
-      case 'R':
-        this.restart();
-        break;
-    }
-  }
-  
-  /**
-   * Handle key up events
-   */
-  handleKeyUp(e) {
-    // Handle any key up logic if needed
-  }
-  
-  /**
-   * Handle touch controls
-   */
-  handleTouchControl(data) {
-    if (this.gameState !== 'playing') return;
-    
-    const key = data.key;
-    
-    switch (key) {
-      case ' ':
-        this.togglePause();
-        break;
-      case 'r':
-      case 'R':
-        this.restart();
-        break;
-    }
-  }
-  
-  /**
-   * Handle mouse click
-   */
-  handleClick(e) {
-    if (this.gameState !== 'playing') return;
-    
-    const rect = this.canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    
-    const gridX = Math.floor(x / this.tileSize);
-    const gridY = Math.floor(y / this.tileSize);
-    
-    if (gridX >= 0 && gridX < this.gridSize && gridY >= 0 && gridY < this.gridSize) {
-      this.selectPipe(gridX, gridY);
-    }
-  }
-  
-  /**
-   * Handle mouse down
-   */
-  handleMouseDown(e) {
-    if (this.gameState !== 'playing') return;
-    
-    const rect = this.canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    
-    const gridX = Math.floor(x / this.tileSize);
-    const gridY = Math.floor(y / this.tileSize);
-    
-    if (gridX >= 0 && gridX < this.gridSize && gridY >= 0 && gridY < this.gridSize) {
-      this.rotatePipe(gridX, gridY);
-    }
-  }
-  
-  /**
-   * Initialize the game board
-   */
-  initializeBoard() {
-    this.pipes = [];
-    
-    // Create a simple pipe layout
-    for (let y = 0; y < this.gridSize; y++) {
-      this.pipes[y] = [];
-      for (let x = 0; x < this.gridSize; x++) {
-        if (x === 0 && y === 0) {
-          // Start pipe
-          this.pipes[y][x] = { type: 'start', rotation: 0, connections: ['right'] };
-        } else if (x === this.gridSize - 1 && y === this.gridSize - 1) {
-          // End pipe
-          this.pipes[y][x] = { type: 'end', rotation: 0, connections: ['left'] };
-        } else if (Math.random() < 0.3) {
-          // Random pipe
-          const types = ['straight', 'corner', 't-junction'];
-          const type = types[Math.floor(Math.random() * types.length)];
-          this.pipes[y][x] = { type, rotation: 0, connections: this.getPipeConnections(type) };
-        } else {
-          // Empty space
-          this.pipes[y][x] = null;
-        }
-      }
-    }
-  }
-  
-  /**
-   * Get pipe connections based on type
-   */
-  getPipeConnections(type) {
-    switch (type) {
-      case 'straight':
-        return ['left', 'right'];
-      case 'corner':
-        return ['left', 'down'];
-      case 't-junction':
-        return ['left', 'right', 'down'];
-      default:
-        return [];
-    }
-  }
-  
-  /**
-   * Select a pipe
-   */
-  selectPipe(x, y) {
-    if (this.pipes[y] && this.pipes[y][x]) {
-      this.selectedPipe = { x, y };
-      console.log(`Selected pipe at (${x}, ${y}): ${this.pipes[y][x].type}`);
-    }
-  }
-  
-  /**
-   * Rotate a pipe
-   */
-  rotatePipe(x, y) {
-    if (this.pipes[y] && this.pipes[y][x]) {
-      this.pipes[y][x].rotation = (this.pipes[y][x].rotation + 90) % 360;
-      console.log(`Rotated pipe at (${x}, ${y}) to ${this.pipes[y][x].rotation}°`);
-      
-      // Check if path is complete
-      this.checkPath();
-    }
-  }
-  
-  /**
-   * Check if the pipe path is complete
-   */
-  checkPath() {
-    // Simple path checking - in a real game this would be more complex
-    let pathComplete = false;
-    
-    // Check if start and end are connected
-    if (this.pipes[0][0] && this.pipes[this.gridSize - 1][this.gridSize - 1]) {
-      // For now, just check if there are enough pipes
-      let pipeCount = 0;
-      for (let y = 0; y < this.gridSize; y++) {
-        for (let x = 0; x < this.gridSize; x++) {
-          if (this.pipes[y][x]) pipeCount++;
-        }
-      }
-      
-      if (pipeCount >= this.gridSize * 2) {
-        pathComplete = true;
-      }
-    }
-    
-    if (pathComplete) {
-      this.levelComplete();
-    }
-  }
-  
-  /**
-   * Start the game loop
-   */
-  startGameLoop() {
-    this.gameLoop = setInterval(() => {
-      this.update();
-    }, 100); // 10 FPS - appropriate for puzzle game
-  }
-  
-  /**
-   * Stop the game loop
-   */
-  stopGameLoop() {
-    if (this.gameLoop) {
-      clearInterval(this.gameLoop);
-      this.gameLoop = null;
-    }
-  }
-  
-  /**
-   * Update game state
-   */
-  update() {
-    if (this.gameState !== 'playing') return;
-    
-    const now = Date.now();
-    const deltaTime = now - this.lastUpdate;
-    this.lastUpdate = now;
-    
-    // Update timer
-    this.timeLeft -= deltaTime / 1000;
-    if (this.timeLeft <= 0) {
-      this.gameOver();
-      return;
-    }
-    
-    // Render
-    this.render();
-  }
-  
-  /**
-   * Render the game
-   */
-  render() {
-    // Clear canvas
-    this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    
-    // Draw grid
-    this.drawGrid();
-    
-    // Draw pipes
-    this.drawPipes();
-    
-    // Draw UI
-    this.drawUI();
-  }
-  
-  /**
-   * Draw the game grid
-   */
-  drawGrid() {
-    this.ctx.strokeStyle = '#333';
-    this.ctx.lineWidth = 1;
-    
-    for (let x = 0; x <= this.gridSize; x++) {
-      this.ctx.beginPath();
-      this.ctx.moveTo(x * this.tileSize, 0);
-      this.ctx.lineTo(x * this.tileSize, this.gridSize * this.tileSize);
-      this.ctx.stroke();
-    }
-    
-    for (let y = 0; y <= this.gridSize; y++) {
-      this.ctx.beginPath();
-      this.ctx.moveTo(0, y * this.tileSize);
-      this.ctx.lineTo(this.gridSize * this.tileSize, y * this.tileSize);
-      this.ctx.stroke();
-    }
-  }
-  
-  /**
-   * Draw the pipes
-   */
-  drawPipes() {
-    for (let y = 0; y < this.gridSize; y++) {
-      for (let x = 0; x < this.gridSize; x++) {
-        const pipe = this.pipes[y][x];
-        if (pipe) {
-          this.drawPipe(x, y, pipe);
-        }
-      }
-    }
-  }
-  
-  /**
-   * Draw a single pipe
-   */
-  drawPipe(x, y, pipe) {
-    const centerX = x * this.tileSize + this.tileSize / 2;
-    const centerY = y * this.tileSize + this.tileSize / 2;
-    const radius = this.tileSize / 3;
-    
-    // Pipe color based on type
-    let color = '#666';
-    if (pipe.type === 'start') color = '#0f0';
-    else if (pipe.type === 'end') color = '#f00';
-    
-    // Highlight selected pipe
-    if (this.selectedPipe && this.selectedPipe.x === x && this.selectedPipe.y === y) {
-      this.ctx.strokeStyle = '#ff0';
-      this.ctx.lineWidth = 3;
-      this.ctx.strokeRect(x * this.tileSize, y * this.tileSize, this.tileSize, this.tileSize);
-    }
-    
-    // Draw pipe base
-    this.ctx.fillStyle = color;
-    this.ctx.fillRect(x * this.tileSize + 2, y * this.tileSize + 2, this.tileSize - 4, this.tileSize - 4);
-    
-    // Draw pipe connections
-    this.ctx.strokeStyle = '#000';
-    this.ctx.lineWidth = 3;
-    
-    pipe.connections.forEach(connection => {
-      let startX, startY, endX, endY;
-      
-      switch (connection) {
-        case 'left':
-          startX = x * this.tileSize + 2;
-          startY = centerY;
-          endX = centerX - radius;
-          endY = centerY;
-          break;
-        case 'right':
-          startX = centerX + radius;
-          startY = centerY;
-          endX = (x + 1) * this.tileSize - 2;
-          endY = centerY;
-          break;
-        case 'up':
-          startX = centerX;
-          startY = y * this.tileSize + 2;
-          endX = centerX;
-          endY = centerY - radius;
-          break;
-        case 'down':
-          startX = centerX;
-          startY = centerY + radius;
-          endX = centerX;
-          endY = (y + 1) * this.tileSize - 2;
-          break;
-      }
-      
-      if (startX && startY && endX && endY) {
-        this.ctx.beginPath();
-        this.ctx.moveTo(startX, startY);
-        this.ctx.lineTo(endX, endY);
-        this.ctx.stroke();
-      }
-    });
-  }
-  
-  /**
-   * Draw UI elements
-   */
-  drawUI() {
-    // Draw score
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = '16px monospace';
-    this.ctx.textAlign = 'left';
-    this.ctx.fillText(`Score: ${this.score}`, 10, 20);
-    this.ctx.fillText(`Level: ${this.level}`, 10, 40);
-    this.ctx.fillText(`Time: ${Math.max(0, Math.floor(this.timeLeft))}s`, 10, 60);
-    
-    // Draw instructions
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.font = '14px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('Click to select, right-click to rotate', this.canvas.width / 2, this.canvas.height - 20);
-  }
-  
-  /**
-   * Show the main menu
-   */
-  showMenu() {
-    this.gameState = 'menu';
-    this.render();
-    
-    // Draw menu text
-    this.ctx.fillStyle = '#ff8c00';
-    this.ctx.font = '32px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('PIPE DREAM', this.canvas.width / 2, this.canvas.height / 2 - 60);
-    
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = '18px monospace';
-    this.ctx.fillText('Press SPACE to start', this.canvas.width / 2, this.canvas.height / 2 - 20);
-    this.ctx.fillText('Connect pipes to complete the path', this.canvas.width / 2, this.canvas.height / 2 + 10);
-    this.ctx.fillText('Click pipes to select, rotate to connect', this.canvas.width / 2, this.canvas.height / 2 + 40);
-    
-    // Listen for space key to start
-    const startHandler = (e) => {
-      if (e.key === ' ') {
-        this.startGame();
-        document.removeEventListener('keydown', startHandler);
-      }
-    };
-    document.addEventListener('keydown', startHandler);
-  }
-  
-  /**
-   * Start the game
-   */
-  startGame() {
-    this.gameState = 'playing';
-    this.resetGame();
-    this.container.getCanvas().focus();
-  }
-  
-  /**
-   * Reset game state
-   */
-  resetGame() {
-    this.score = 0;
-    this.level = 1;
-    this.timeLeft = 60;
-    
-    this.initializeBoard();
-    
-    // Update displays
-    this.container.updateScore(this.score);
-    this.container.updateLives(this.level);
-  }
-  
-  /**
-   * Pause the game
-   */
-  pause() {
-    if (this.gameState === 'playing') {
-      this.gameState = 'paused';
-      this.stopGameLoop();
-      this.container.showStatus('Game Paused - Press SPACE to resume', 'warning');
-    }
-  }
-  
-  /**
-   * Resume the game
-   */
-  resume() {
-    if (this.gameState === 'paused') {
-      this.gameState = 'playing';
-      this.startGameLoop();
-      this.container.hideStatus();
-    }
-  }
-  
-  /**
-   * Toggle pause state
-   */
-  togglePause() {
-    if (this.gameState === 'playing') {
-      this.pause();
-    } else if (this.gameState === 'paused') {
-      this.resume();
-    }
-  }
-  
-  /**
-   * Handle level completion
-   */
-  levelComplete() {
-    this.level++;
-    this.score += 1000;
-    this.container.updateScore(this.score);
-    
-    // Increase difficulty
-    this.timeLeft = Math.max(30, 60 - (this.level - 1) * 5);
-    
-    // Reset level
-    this.initializeBoard();
-    
-    // Show level complete message
-    this.container.showStatus(`Level ${this.level - 1} Complete!`, 'success');
-    setTimeout(() => this.container.hideStatus(), 2000);
-  }
-  
-  /**
-   * Handle game over
-   */
-  gameOver() {
-    this.gameState = 'gameOver';
-    this.stopGameLoop();
-    
-    // Show game over screen
-    this.render();
-    
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    
-    this.ctx.fillStyle = '#f00';
-    this.ctx.font = '32px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('GAME OVER', this.canvas.width / 2, this.canvas.height / 2 - 40);
-    
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = '20px monospace';
-    this.ctx.fillText(`Final Score: ${this.score}`, this.canvas.width / 2, this.canvas.height / 2);
-    this.ctx.fillText(`Level Reached: ${this.level}`, this.canvas.width / 2, this.canvas.height / 2 + 30);
-    
-    this.ctx.font = '16px monospace';
-    this.ctx.fillText('Press SPACE to play again', this.canvas.width / 2, this.canvas.height / 2 + 70);
-    this.ctx.fillText('Press H to go home', this.canvas.width / 2, this.canvas.height / 2 + 100);
-    
-    // Listen for restart or home
-    const gameOverHandler = (e) => {
-      if (e.key === ' ') {
-        this.startGame();
-        document.removeEventListener('keydown', gameOverHandler);
-      } else if (e.key === 'h' || e.key === 'H') {
-        window.location.href = '../../index.html';
-      }
-    };
-    document.addEventListener('keydown', gameOverHandler);
-  }
-  
-  /**
-   * Restart the game
-   */
-  restart() {
-    this.startGame();
-  }
-  
-  /**
-   * Cleanup resources
-   */
-  destroy() {
-    this.stopGameLoop();
-    // Remove any event listeners
+const W = 400, H = 560, BX = 32, BY = 104, BS = 356;      // board box
+const DIFF = {
+  basic: { n: 4, nums: [1, 5], ops: ['+'], len: [2, 2], max: 10 },
+  easy: { n: 5, nums: [1, 9], ops: ['+', '-'], len: [2, 3], max: 30 },
+  medium: { n: 5, nums: [1, 9], ops: ['+', '-', '×'], len: [3, 3], max: 60 },
+  hard: { n: 6, nums: [1, 12], ops: ['+', '-', '×', '÷'], len: [3, 4], max: 120, precedence: true },
+};
+const BTN_Y = 476, BTNS = [{ id: 'undo', label: 'UNDO', x: 32 }, { id: 'hint', label: 'HINT', x: 152 }, { id: 'clear', label: 'CLEAR', x: 272 }];
+
+let dragging = false, D, n, cs, grid, start, path, solution, target, score, solved, timeLeft, timed, flow, hintCell;
+
+const key = (r, c) => r * 100 + c;
+const adj = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+
+function newPuzzle() {
+  ({ grid, target, start, solution } = makePuzzle(D));
+  path = [start]; flow = null; hintCell = null;
+}
+
+function cellAt(x, y) {
+  const c = Math.floor((x - BX) / cs), r = Math.floor((y - BY) / cs);
+  return r >= 0 && c >= 0 && r < n && c < n ? [r, c] : null;
+}
+function extend(cell) {
+  if (flow) return;
+  const i = path.findIndex(p => p[0] === cell[0] && p[1] === cell[1]);
+  if (i >= 0) { if (i < path.length - 1) { path = path.slice(0, i + 1); g.sfx.move(); } return; }
+  if (!adj(path[path.length - 1], cell)) return;
+  path.push(cell); hintCell = null; g.sfx.tone(isNum(...cell) ? 520 : 380, 0.04, 'triangle', 0.04);
+  check();
+}
+function check() {
+  const v = evalPath(grid, path, D.precedence);
+  if (v === target) {
+    flow = { t: 0, len: path.length };
+    const pts = 10 * Math.ceil(path.length / 2) + (timed ? 5 : 0);
+    score += pts; solved++; g.hud('score', score); g.hud('solved', solved);
+    g.sfx.levelUp();
   }
 }
 
-export default PipeDreamGame;
+const g = mountGame({
+  id: 'pipe-dream', title: 'Pipe Dream', accent: '#3de1ff', width: W, height: H,
+  hud: [{ key: 'score', label: 'Score' }, { key: 'solved', label: 'Solved' }, { key: 'time', label: 'Time', value: '' }],
+  intro: 'Lay a pipe from the tap through numbers and signs so the water adds up to the target. Drag your finger (or click cell by cell) to build it.',
+  help: 'Click or drag to lay pipe · Click an earlier pipe to go back · U undo · H hint · C clear',
+  settings: [
+    { key: 'diff', label: 'Difficulty', type: 'select', value: 'basic', options: [['basic', 'Basic (ages 5–7, adding)'], ['easy', 'Easy (+ and −)'], ['medium', 'Medium (+ − ×)'], ['hard', 'Hard (+ − × ÷, × ÷ go first!)']] },
+    { key: 'mode', label: 'Mode', type: 'select', value: 'timed', options: [['timed', 'Timed rush — 2 minutes'], ['practice', 'Practice — no timer']] },
+  ],
+  start(s) {
+    D = DIFF[s.diff] || DIFF.basic; n = D.n; cs = BS / n;
+    timed = s.mode === 'timed'; timeLeft = 120; score = 0; solved = 0;
+    g.hud('score', 0); g.hud('solved', 0); g.hud('time', timed ? '2:00' : null);
+    newPuzzle();
+  },
+  onPointer(type, x, y) {
+    if (type === 'up') { dragging = false; return; }
+    if (type === 'down') dragging = true; else if (!dragging) return;
+    if (type === 'down' && y > BTN_Y && y < BTN_Y + 44) {
+      const b = BTNS.find(b => x > b.x && x < b.x + 96); if (b) return this.onButton(b.id);
+    }
+    const cell = cellAt(x, y); if (cell) extend(cell);
+  },
+  onButton(id) {
+    if (flow) return;
+    if (id === 'undo' && path.length > 1) { path.pop(); g.sfx.move(); }
+    if (id === 'clear') { path = [start]; g.sfx.move(); }
+    if (id === 'hint') {
+      const prefixOk = path.every((p, i) => solution[i] && solution[i][0] === p[0] && solution[i][1] === p[1]);
+      if (!prefixOk) { path = [start]; }
+      hintCell = solution[path.length]; score = Math.max(0, score - 5); g.hud('score', score); g.sfx.blip();
+    }
+  },
+  onKey(k) { const m = { u: 'undo', h: 'hint', c: 'clear', Backspace: 'undo' }[k]; if (m) this.onButton(m); },
+
+  update(dt) {
+    if (timed) {
+      timeLeft -= dt; const s = Math.max(0, Math.ceil(timeLeft)); g.hud('time', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+      if (timeLeft <= 0) return g.end({ title: "Time's up!", score, text: `You solved ${solved} puzzle${solved === 1 ? '' : 's'}.` });
+    }
+    if (flow) { flow.t += dt * 6; if (flow.t > flow.len + 4) { if (!timed && solved % 5 === 0) g.toast(`${solved} solved — brilliant!`); newPuzzle(); } }
+  },
+
+  draw(ctx) {
+    ctx.fillStyle = '#050a14'; ctx.fillRect(0, 0, W, H);
+    if (!grid) { text(ctx, 'PIPE DREAM', W / 2, H / 2, { size: 20, color: '#3de1ff' }); return; }
+    // header: target + current sum
+    ctx.fillStyle = '#0f1a33'; ctx.beginPath(); ctx.roundRect(16, 12, W - 32, 78, 12); ctx.fill();
+    text(ctx, 'MAKE', 70, 38, { size: 10, color: '#8a95bd' });
+    text(ctx, String(target), 70, 66, { size: 26, color: '#ffd23d' });
+    const toks = path.map(([r, c]) => grid[r][c]), v = evalPath(grid, path, D.precedence);
+    const expr = toks.join(' ') + (v != null && !Number.isNaN(v) ? ` = ${v}` : '');
+    ctx.font = '12px "Press Start 2P", monospace';
+    const fit = Math.min(1, (W - 170) / ctx.measureText(expr).width);
+    ctx.save(); ctx.translate(250, 52); ctx.scale(fit, fit);
+    text(ctx, expr, 0, 0, { size: 12, color: v === target ? '#39ff7a' : '#e4ecff' }); ctx.restore();
+    if (D.precedence) text(ctx, '× ÷ before + −', 250, 78, { size: 7, color: '#8a95bd' });
+
+    // board
+    const onPath = new Map(path.map((p, i) => [key(...p), i]));
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const x = BX + c * cs, y = BY + r * cs, num = isNum(r, c), inP = onPath.has(key(r, c));
+      ctx.fillStyle = num ? '#121b38' : '#0b1124';
+      ctx.beginPath(); ctx.roundRect(x + 3, y + 3, cs - 6, cs - 6, num ? 10 : cs / 2); ctx.fill();
+      if (hintCell && hintCell[0] === r && hintCell[1] === c) {
+        ctx.strokeStyle = `rgba(255,210,61,${0.5 + 0.5 * Math.sin(performance.now() / 120)})`; ctx.lineWidth = 3; ctx.stroke();
+      }
+    }
+    // pipe
+    if (path.length) {
+      const pts = path.map(([r, c]) => [BX + c * cs + cs / 2, BY + r * cs + cs / 2]);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#2b3a6b'; ctx.lineWidth = cs * 0.42;
+      ctx.beginPath(); ctx.moveTo(BX - 14, pts[0][1]); pts.forEach(p => ctx.lineTo(...p)); ctx.stroke();
+      ctx.strokeStyle = '#4a5f9e'; ctx.lineWidth = cs * 0.3; ctx.stroke();
+      if (flow) {                                            // water flowing through
+        const k = Math.min(flow.t, pts.length - 1); const whole = Math.floor(k);
+        ctx.strokeStyle = '#3de1ff'; ctx.lineWidth = cs * 0.2; ctx.shadowColor = '#3de1ff'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(BX - 14, pts[0][1]);
+        for (let i = 0; i <= whole; i++) ctx.lineTo(...pts[i]);
+        if (whole < pts.length - 1) { const f = k - whole, a = pts[whole], b = pts[whole + 1]; ctx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); }
+        ctx.stroke(); ctx.shadowBlur = 0;
+      }
+    }
+    // labels on top
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const x = BX + c * cs + cs / 2, y = BY + r * cs + cs / 2, inP = onPath.has(key(r, c));
+      text(ctx, String(grid[r][c]), x, y + 1, { size: isNum(r, c) ? Math.min(18, cs * 0.3) : Math.min(16, cs * 0.28), color: inP ? '#ffffff' : isNum(r, c) ? '#ffd23d' : '#ff9ad0' });
+    }
+    // tap
+    const ty = BY + start[0] * cs + cs / 2;
+    ctx.fillStyle = '#8a95bd'; ctx.fillRect(2, ty - 14, 22, 10); ctx.fillRect(16, ty - 14, 8, 22);
+    ctx.fillStyle = '#3de1ff'; ctx.fillRect(18, ty + 8, 4, 4 + (performance.now() / 100 % 6));
+    if (flow && flow.t > flow.len - 1) text(ctx, 'NICE!', W / 2, BY + BS / 2, { size: 28, color: '#39ff7a' });
+    // buttons
+    for (const b of BTNS) {
+      ctx.fillStyle = '#151a30'; ctx.strokeStyle = '#262d52'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(b.x, BTN_Y, 96, 44, 10); ctx.fill(); ctx.stroke();
+      text(ctx, b.label, b.x + 48, BTN_Y + 23, { size: 10, color: '#e4ecff' });
+    }
+  },
+});

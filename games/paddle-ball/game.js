@@ -1,571 +1,117 @@
-/**
- * Paddle Ball Game Implementation (Originally Pong)
- * A classic two-player table tennis game using the new component system
- * This preserves ALL the original game logic and workings
- */
+import { mountGame, text, rand } from '../../assets/portal.js';
 
-export class PaddleBallGame {
-  constructor(gameContainer) {
-    this.container = gameContainer;
-    this.canvas = gameContainer.getCanvas();
-    this.ctx = gameContainer.getContext();
-    
-    // Game state
-    this.gameState = 'menu'; // menu, playing, paused, gameOver
-    this.score = { left: 0, right: 0 };
-    this.paused = false;
-    
-    // Game settings
-    this.scale = 20;
-    this.rows = this.canvas.height / this.scale;
-    this.cols = this.canvas.width / this.scale;
-    
-    // Paddles
-    this.leftPaddle = { x: 1, y: Math.floor(this.rows/2), width: 1, height: 4, speed: 0.5 };
-    this.rightPaddle = { x: this.cols - 2, y: Math.floor(this.rows/2), width: 1, height: 4, speed: 0.5 };
-    
-    // Ball
-    this.ball = { x: this.cols/2, y: this.rows/2, dx: 0.3, dy: 0.2, size: 1 };
-    
-    // Game loop
-    this.gameLoop = null;
-    this.lastUpdate = 0;
-    
-    // Input handling
-    this.keys = new Set();
-    this.setupInputHandling();
-    
-    // Bind methods
-    this.update = this.update.bind(this);
-    this.render = this.render.bind(this);
-    this.gameOver = this.gameOver.bind(this);
+const W = 420, H = 640, PW = 84, PH = 12, BR = 8, MARGIN = 28;
+const CPU = { easy: { speed: 230, err: 60 }, normal: { speed: 330, err: 30 }, hard: { speed: 460, err: 10 } };
+
+let p1, p2, ball, score, target, mode, cpu, serveT, servingTo, rally, touches, flash;
+
+function serve(toward) {
+  ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, speed: 300 };
+  servingTo = toward; serveT = 0.9; rally = 0;
+}
+function launch() {
+  const a = rand(-0.6, 0.6);
+  ball.vx = Math.sin(a) * ball.speed; ball.vy = Math.cos(a) * ball.speed * (servingTo === 'p1' ? 1 : -1);
+}
+function bounce(p, dirY) {
+  const off = Math.max(-1, Math.min(1, (ball.x - p.x) / (PW / 2)));
+  ball.speed = Math.min(680, ball.speed * 1.05);
+  const a = off * 1.0;
+  ball.vx = Math.sin(a) * ball.speed; ball.vy = Math.cos(a) * ball.speed * dirY;
+  rally++; g.sfx.tone(dirY < 0 ? 440 : 520, 0.05, 'square', 0.05);
+}
+function point(winner) {
+  score[winner]++; g.hud('p1', score.p1); g.hud('p2', score.p2); flash = { who: winner, t: 0.5 };
+  if (score[winner] >= target) {
+    const youWon = winner === 'p1';
+    const title = mode === '2p' ? (youWon ? 'Bottom player wins!' : 'Top player wins!') : (youWon ? 'You win!' : 'CPU wins');
+    // In 1-player mode the "score" saved as best is your winning margin.
+    return g.end({ title, win: youWon || mode === '2p', score: mode === '1p' ? Math.max(0, score.p1 - score.p2) : undefined,
+      text: `${score.p1} – ${score.p2}${mode === '1p' ? ' · best score = biggest winning margin' : ''}` });
   }
-  
-  /**
-   * Initialize the game
-   */
-  async init() {
-    console.log('Initializing Paddle Ball game...');
-    
-    // Setup canvas
-    this.setupCanvas();
-    
-    // Setup game container events
-    this.setupGameEvents();
-    
-    // Initialize game
-    this.resetBall();
-    
-    // Start game loop
-    this.startGameLoop();
-    
-    // Show menu
-    this.showMenu();
-    
-    console.log('Paddle Ball game initialized successfully');
-  }
-  
-  /**
-   * Setup canvas and context
-   */
-  setupCanvas() {
-    this.canvas.width = this.container.config.canvasWidth;
-    this.canvas.height = this.container.config.canvasHeight;
-    
-    // Set canvas style for pixel-perfect rendering
-    this.canvas.style.imageRendering = 'pixelated';
-    this.canvas.style.imageRendering = '-moz-crisp-edges';
-    this.ctx.imageSmoothingEnabled = false;
-    
-    // Recalculate rows and cols for new canvas size
-    this.rows = this.canvas.height / this.scale;
-    this.cols = this.canvas.width / this.scale;
-  }
-  
-  /**
-   * Setup game events
-   */
-  setupGameEvents() {
-    // Listen for game container events
-    this.container.on('keydown', (e) => this.handleKeyDown(e));
-    this.container.on('keyup', (e) => this.handleKeyUp(e));
-    this.container.on('touchcontrol', (data) => this.handleTouchControl(data));
-    
-    // Listen for pause/resume
-    this.container.on('pause', () => this.pause());
-    this.container.on('resume', () => this.resume());
-  }
-  
-  /**
-   * Setup input handling
-   */
-  setupInputHandling() {
-    // Prevent default behavior for arrow keys
-    document.addEventListener('keydown', (e) => {
-      if (['ArrowUp', 'ArrowDown', 'w', 'W', 's', 'S', ' '].includes(e.key)) {
-        e.preventDefault();
-      }
-    });
-  }
-  
-  /**
-   * Handle key down events
-   */
-  handleKeyDown(e) {
-    if (this.gameState !== 'playing') return;
-    
-    const key = e.key;
-    
-    switch (key) {
-      case 'w':
-      case 'W':
-        this.keys.add('leftUp');
-        break;
-      case 's':
-      case 'S':
-        this.keys.add('leftDown');
-        break;
-      case 'ArrowUp':
-        this.keys.add('rightUp');
-        break;
-      case 'ArrowDown':
-        this.keys.add('rightDown');
-        break;
-      case 'p':
-      case 'P':
-        this.togglePause();
-        break;
-      case 'r':
-      case 'R':
-        this.reset();
-        break;
-      case ' ':
-        this.togglePause();
-        break;
-    }
-  }
-  
-  /**
-   * Handle key up events
-   */
-  handleKeyUp(e) {
-    const key = e.key;
-    
-    switch (key) {
-      case 'w':
-      case 'W':
-        this.keys.delete('leftUp');
-        break;
-      case 's':
-      case 'S':
-        this.keys.delete('leftDown');
-        break;
-      case 'ArrowUp':
-        this.keys.delete('rightUp');
-        break;
-      case 'ArrowDown':
-        this.keys.delete('rightDown');
-        break;
-    }
-  }
-  
-  /**
-   * Handle touch controls
-   */
-  handleTouchControl(data) {
-    if (this.gameState !== 'playing') return;
-    
-    const key = data.key;
-    
-    switch (key) {
-      case 'w':
-      case 'W':
-        this.keys.add('leftUp');
-        setTimeout(() => this.keys.delete('leftUp'), 100);
-        break;
-      case 's':
-      case 'S':
-        this.keys.add('leftDown');
-        setTimeout(() => this.keys.delete('leftDown'), 100);
-        break;
-      case 'ArrowUp':
-        this.keys.add('rightUp');
-        setTimeout(() => this.keys.delete('rightUp'), 100);
-        break;
-      case 'ArrowDown':
-        this.keys.add('rightDown');
-        setTimeout(() => this.keys.delete('rightDown'), 100);
-        break;
-      case ' ':
-        this.togglePause();
-        break;
-    }
-  }
-  
-  /**
-   * Reset ball to center
-   */
-  resetBall() {
-    this.ball.x = this.cols/2;
-    this.ball.y = this.rows/2;
-    this.ball.dx = (Math.random() > 0.5 ? 1 : -1) * 0.3;
-    this.ball.dy = (Math.random() > 0.5 ? 1 : -1) * 0.2;
-  }
-  
-  /**
-   * Start the game loop
-   */
-  startGameLoop() {
-    this.gameLoop = setInterval(() => {
-      this.update();
-    }, 16); // 60 FPS - original speed
-  }
-  
-  /**
-   * Stop the game loop
-   */
-  stopGameLoop() {
-    if (this.gameLoop) {
-      clearInterval(this.gameLoop);
-      this.gameLoop = null;
-    }
-  }
-  
-  /**
-   * Update game state
-   */
-  update() {
-    if (this.gameState !== 'playing' || this.paused) return;
-    
-    // Update paddle movement
-    this.updatePaddles();
-    
-    // Update ball movement
-    this.updateBall();
-    
-    // Check collisions
-    this.checkCollisions();
-    
-    // Render
-    this.render();
-  }
-  
-  /**
-   * Update paddle movement
-   */
-  updatePaddles() {
-    // Left paddle (W/S keys)
-    if (this.keys.has('leftUp') && this.leftPaddle.y > 0) {
-      this.leftPaddle.y -= this.leftPaddle.speed;
-    }
-    if (this.keys.has('leftDown') && this.leftPaddle.y < this.rows - this.leftPaddle.height) {
-      this.leftPaddle.y += this.leftPaddle.speed;
-    }
-    
-    // Right paddle (Arrow keys)
-    if (this.keys.has('rightUp') && this.rightPaddle.y > 0) {
-      this.rightPaddle.y -= this.rightPaddle.speed;
-    }
-    if (this.keys.has('rightDown') && this.rightPaddle.y < this.rows - this.rightPaddle.height) {
-      this.rightPaddle.y += this.rightPaddle.speed;
-    }
-  }
-  
-  /**
-   * Update ball movement
-   */
-  updateBall() {
-    this.ball.x += this.ball.dx;
-    this.ball.y += this.ball.dy;
-    
-    // Wall collisions (top/bottom)
-    if (this.ball.y <= 0 || this.ball.y >= this.rows - this.ball.size) {
-      this.ball.dy *= -1;
-    }
-    
-    // Score points (left/right walls)
-    if (this.ball.x <= 0) {
-      this.score.right++;
-      this.container.updateScore(`${this.score.left} - ${this.score.right}`);
-      this.resetBall();
-    } else if (this.ball.x >= this.cols) {
-      this.score.left++;
-      this.container.updateScore(`${this.score.left} - ${this.score.right}`);
-      this.resetBall();
-    }
-  }
-  
-  /**
-   * Check collisions
-   */
-  checkCollisions() {
-    // Left paddle collision
-    if (this.ball.x <= this.leftPaddle.x + this.leftPaddle.width &&
-        this.ball.x + this.ball.size >= this.leftPaddle.x &&
-        this.ball.y <= this.leftPaddle.y + this.leftPaddle.height &&
-        this.ball.y + this.ball.size >= this.leftPaddle.y) {
-      
-      this.ball.x = this.leftPaddle.x + this.leftPaddle.width;
-      this.ball.dx *= -1;
-      
-      // Adjust ball direction based on where it hits paddle
-      const hitPos = (this.ball.y - this.leftPaddle.y) / this.leftPaddle.height;
-      this.ball.dy = (hitPos - 0.5) * 0.4;
-    }
-    
-    // Right paddle collision
-    if (this.ball.x + this.ball.size >= this.rightPaddle.x &&
-        this.ball.x <= this.rightPaddle.x + this.rightPaddle.width &&
-        this.ball.y <= this.rightPaddle.y + this.rightPaddle.height &&
-        this.ball.y + this.ball.size >= this.rightPaddle.y) {
-      
-      this.ball.x = this.rightPaddle.x - this.ball.size;
-      this.ball.dx *= -1;
-      
-      // Adjust ball direction based on where it hits paddle
-      const hitPos = (this.ball.y - this.rightPaddle.y) / this.rightPaddle.height;
-      this.ball.dy = (hitPos - 0.5) * 0.4;
-    }
-  }
-  
-  /**
-   * Render the game
-   */
-  render() {
-    // Clear canvas
-    this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    
-    // Draw center line
-    this.drawCenterLine();
-    
-    // Draw paddles
-    this.drawPaddles();
-    
-    // Draw ball
-    this.drawBall();
-    
-    // Draw UI
-    this.drawUI();
-  }
-  
-  /**
-   * Draw center line
-   */
-  drawCenterLine() {
-    this.ctx.strokeStyle = '#0f0';
-    this.ctx.lineWidth = 2;
-    this.ctx.setLineDash([10, 10]);
-    
-    this.ctx.beginPath();
-    this.ctx.moveTo(this.canvas.width / 2, 0);
-    this.ctx.lineTo(this.canvas.width / 2, this.canvas.height);
-    this.ctx.stroke();
-    
-    this.ctx.setLineDash([]);
-  }
-  
-  /**
-   * Draw paddles
-   */
-  drawPaddles() {
-    // Left paddle
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.fillRect(
-      this.leftPaddle.x * this.scale,
-      this.leftPaddle.y * this.scale,
-      this.leftPaddle.width * this.scale,
-      this.leftPaddle.height * this.scale
-    );
-    
-    // Right paddle
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.fillRect(
-      this.rightPaddle.x * this.scale,
-      this.rightPaddle.y * this.scale,
-      this.rightPaddle.width * this.scale,
-      this.rightPaddle.height * this.scale
-    );
-  }
-  
-  /**
-   * Draw ball
-   */
-  drawBall() {
-    this.ctx.fillStyle = '#fff';
-    this.ctx.beginPath();
-    this.ctx.arc(
-      this.ball.x * this.scale + this.ball.size * this.scale / 2,
-      this.ball.y * this.scale + this.ball.size * this.scale / 2,
-      this.ball.size * this.scale / 2,
-      0,
-      2 * Math.PI
-    );
-    this.ctx.fill();
-  }
-  
-  /**
-   * Draw UI elements
-   */
-  drawUI() {
-    // Draw score
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.font = '24px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText(`${this.score.left} - ${this.score.right}`, this.canvas.width / 2, 30);
-    
-    // Draw instructions
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.font = '14px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('W/S: Left Paddle, ↑/↓: Right Paddle', this.canvas.width / 2, this.canvas.height - 40);
-    this.ctx.fillText('P: Pause, R: Reset', this.canvas.width / 2, this.canvas.height - 20);
-  }
-  
-  /**
-   * Show the main menu
-   */
-  showMenu() {
-    this.gameState = 'menu';
-    this.render();
-    
-    // Draw menu text
-    this.ctx.fillStyle = '#ff0';
-    this.ctx.font = '32px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('PADDLE BALL', this.canvas.width / 2, this.canvas.height / 2 - 60);
-    
-    this.ctx.fillStyle = '#0f0';
-    this.ctx.font = '18px monospace';
-    this.ctx.fillText('Press SPACE to start', this.canvas.width / 2, this.canvas.height / 2 - 20);
-    this.ctx.fillText('Classic two-player table tennis!', this.canvas.width / 2, this.canvas.height / 2 + 10);
-    this.ctx.fillText('First to score wins!', this.canvas.width / 2, this.canvas.height / 2 + 40);
-    
-    // Listen for space key to start
-    const startHandler = (e) => {
-      if (e.key === ' ') {
-        this.startGame();
-        document.removeEventListener('keydown', startHandler);
-      }
-    };
-    document.addEventListener('keydown', startHandler);
-  }
-  
-  /**
-   * Start the game
-   */
-  startGame() {
-    this.gameState = 'playing';
-    this.resetGame();
-    this.container.getCanvas().focus();
-  }
-  
-  /**
-   * Reset game state
-   */
-  resetGame() {
-    this.score = { left: 0, right: 0 };
-    this.paused = false;
-    
-    this.leftPaddle.y = Math.floor(this.rows/2);
-    this.rightPaddle.y = Math.floor(this.rows/2);
-    
-    this.resetBall();
-    
-    // Update displays
-    this.container.updateScore(`${this.score.left} - ${this.score.right}`);
-  }
-  
-  /**
-   * Pause the game
-   */
-  pause() {
-    if (this.gameState === 'playing') {
-      this.paused = true;
-      this.container.showStatus('Game Paused - Press P to resume', 'warning');
-    }
-  }
-  
-  /**
-   * Resume the game
-   */
-  resume() {
-    if (this.gameState === 'playing') {
-      this.paused = false;
-      this.container.hideStatus();
-    }
-  }
-  
-  /**
-   * Toggle pause state
-   */
-  togglePause() {
-    if (this.paused) {
-      this.resume();
-    } else {
-      this.pause();
-    }
-  }
-  
-  /**
-   * Reset current game
-   */
-  reset() {
-    this.resetGame();
-  }
-  
-  /**
-   * Handle game over
-   */
-  gameOver() {
-    this.gameState = 'gameOver';
-    this.stopGameLoop();
-    
-    // Show game over screen
-    this.render();
-    
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    
-    this.ctx.fillStyle = '#f00';
-    this.ctx.font = '32px monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.fillText('GAME OVER', this.canvas.width / 2, this.canvas.height / 2 - 40);
-    
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = '20px monospace';
-    this.ctx.fillText(`Final Score: ${this.score.left} - ${this.score.right}`, this.canvas.width / 2, this.canvas.height / 2);
-    
-    this.ctx.font = '16px monospace';
-    this.ctx.fillText('Press SPACE to play again', this.canvas.width / 2, this.canvas.height / 2 + 70);
-    this.ctx.fillText('Press H to go home', this.canvas.width / 2, this.canvas.height / 2 + 100);
-    
-    // Listen for restart or home
-    const gameOverHandler = (e) => {
-      if (e.key === ' ') {
-        this.startGame();
-        document.removeEventListener('keydown', gameOverHandler);
-      } else if (e.key === 'h' || e.key === 'H') {
-        window.location.href = '../../index.html';
-      }
-    };
-    document.addEventListener('keydown', gameOverHandler);
-  }
-  
-  /**
-   * Restart the game
-   */
-  restart() {
-    this.startGame();
-  }
-  
-  /**
-   * Cleanup resources
-   */
-  destroy() {
-    this.stopGameLoop();
-    // Remove any event listeners
-  }
+  winner === 'p1' ? g.sfx.good() : g.sfx.bad();
+  serve(winner === 'p1' ? 'p2' : 'p1');
 }
 
-export default PaddleBallGame;
+const g = mountGame({
+  id: 'paddle-ball', title: 'Paddle Ball', accent: '#ff4f9a', width: W, height: H, letters: true,
+  hud: [{ key: 'p1', label: 'You' }, { key: 'p2', label: 'CPU' }],
+  intro: 'Classic table tennis, turned upright. Play the computer, or a friend on the same screen — one player at each end.',
+  help: 'Bottom paddle: ← → (or mouse) · Top paddle (2 players): A / D · P to pause',
+  settings: [
+    { key: 'mode', label: 'Players', type: 'select', value: '1p', options: [['1p', '1 player vs CPU'], ['2p', '2 players, same screen']] },
+    { key: 'cpu', label: 'CPU skill', type: 'select', value: 'normal', options: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
+    { key: 'target', label: 'Points to win', type: 'select', value: 7, options: [[5, '5'], [7, '7'], [11, '11']] },
+  ],
+  pad: { type: 'none' },
+
+  start(s) {
+    mode = s.mode; cpu = CPU[s.cpu] || CPU.normal; target = s.target || 7;
+    p1 = { x: W / 2, y: H - MARGIN - PH, tx: null }; p2 = { x: W / 2, y: MARGIN, tx: null, aim: W / 2 };
+    score = { p1: 0, p2: 0 }; touches = new Map(); flash = null;
+    document.querySelectorAll('.stat b')[0].textContent = mode === '2p' ? 'Bottom' : 'You';
+    document.querySelectorAll('.stat b')[1].textContent = mode === '2p' ? 'Top' : 'CPU';
+    g.hud('p1', 0); g.hud('p2', 0);
+    serve(Math.random() < 0.5 ? 'p1' : 'p2');
+  },
+  // Touch: each finger steers the paddle on its own half of the table.
+  onPointer(type, x, y, e) {
+    if (type === 'up') { touches.delete(e.pointerId); return; }
+    if (type === 'down' || touches.has(e.pointerId) || e.pointerType === 'mouse') {
+      const who = touches.get(e.pointerId) || (mode === '2p' && y < H / 2 ? 'p2' : 'p1');
+      touches.set(e.pointerId, who);
+      (who === 'p1' ? p1 : p2).tx = x;
+    }
+  },
+
+  update(dt) {
+    if (flash && (flash.t -= dt) <= 0) flash = null;
+    // bottom paddle
+    let k1 = (g.keys.has('ArrowLeft') ? -1 : 0) + (g.keys.has('ArrowRight') ? 1 : 0);
+    if (mode === '1p') k1 += (g.keys.has('KeyA') ? -1 : 0) + (g.keys.has('KeyD') ? 1 : 0);
+    if (k1) { p1.x += Math.sign(k1) * 480 * dt; p1.tx = null; } else if (p1.tx != null) p1.x += (p1.tx - p1.x) * Math.min(1, dt * 25);
+    // top paddle: second player or CPU
+    if (mode === '2p') {
+      const k2 = (g.keys.has('KeyA') ? -1 : 0) + (g.keys.has('KeyD') ? 1 : 0);
+      if (k2) { p2.x += k2 * 480 * dt; p2.tx = null; } else if (p2.tx != null) p2.x += (p2.tx - p2.x) * Math.min(1, dt * 25);
+    } else {
+      if (ball.vy < 0) {
+        // predict where the ball will cross the CPU's line, including wall bounces
+        const t = (ball.y - (p2.y + PH)) / -ball.vy;
+        let px = ball.x + ball.vx * t; const span = W - 2 * BR;
+        px = ((px - BR) % (2 * span) + 2 * span) % (2 * span); px = px > span ? 2 * span - px : px; px += BR;
+        if (!p2.err) p2.err = rand(-cpu.err, cpu.err);
+        p2.aim = px + p2.err;
+      } else { p2.aim = W / 2; p2.err = 0; }
+      const d = p2.aim - p2.x; p2.x += Math.sign(d) * Math.min(Math.abs(d), cpu.speed * dt);
+    }
+    for (const p of [p1, p2]) p.x = Math.max(PW / 2, Math.min(W - PW / 2, p.x));
+
+    if (serveT > 0) { if ((serveT -= dt) <= 0) launch(); return; }
+    const steps = Math.ceil(ball.speed * dt / 5);
+    for (let i = 0; i < steps; i++) {
+      ball.x += ball.vx * dt / steps; ball.y += ball.vy * dt / steps;
+      if (ball.x < BR) { ball.x = BR; ball.vx = Math.abs(ball.vx); g.sfx.tone(300, 0.03, 'square', 0.03); }
+      if (ball.x > W - BR) { ball.x = W - BR; ball.vx = -Math.abs(ball.vx); g.sfx.tone(300, 0.03, 'square', 0.03); }
+      if (ball.vy > 0 && ball.y + BR >= p1.y && ball.y + BR <= p1.y + PH + 8 && Math.abs(ball.x - p1.x) <= PW / 2 + BR) { ball.y = p1.y - BR; bounce(p1, -1); }
+      if (ball.vy < 0 && ball.y - BR <= p2.y + PH && ball.y - BR >= p2.y - 8 && Math.abs(ball.x - p2.x) <= PW / 2 + BR) { ball.y = p2.y + PH + BR; bounce(p2, 1); p2.err = 0; }
+      if (ball.y > H + BR) return point('p2');
+      if (ball.y < -BR) return point('p1');
+    }
+  },
+
+  draw(ctx) {
+    ctx.fillStyle = '#06050d'; ctx.fillRect(0, 0, W, H);
+    if (flash) { ctx.fillStyle = flash.who === 'p1' ? 'rgba(57,255,122,.12)' : 'rgba(255,79,154,.12)'; ctx.fillRect(0, flash.who === 'p1' ? H / 2 : 0, W, H / 2); }
+    ctx.fillStyle = '#2a2350'; for (let x = 6; x < W; x += 24) ctx.fillRect(x, H / 2 - 2, 12, 4);
+    if (score) {
+      text(ctx, String(score.p2), W / 2, H / 4, { size: 56, color: 'rgba(255,79,154,.18)' });
+      text(ctx, String(score.p1), W / 2, H * 3 / 4, { size: 56, color: 'rgba(57,255,122,.18)' });
+    }
+    if (!p1) return;
+    const paddle = (p, c) => { ctx.fillStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 14; ctx.beginPath(); ctx.roundRect(p.x - PW / 2, p.y, PW, PH, 6); ctx.fill(); ctx.shadowBlur = 0; };
+    paddle(p2, '#ff4f9a'); paddle(p1, '#39ff7a');
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, BR, 0, 7); ctx.fill();
+    if (serveT > 0 && rally === 0 && score.p1 + score.p2 === 0) text(ctx, document.body.classList.contains('touch') ? (mode === '2p' ? 'DRAG IN YOUR HALF' : 'DRAG TO MOVE') : 'GET READY', W / 2, H / 2 + 40, { size: 11, color: '#ffc53d' });
+  },
+});

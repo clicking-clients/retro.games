@@ -1,351 +1,101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Classic retro arcade games collection with modern responsive design and touch controls.">
-    <meta name="keywords" content="retro, arcade, games, classic, mobile, responsive, touch">
-    <meta name="author" content="Retro Games Collection">
-    <meta name="robots" content="index, follow">
-    
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://retrogames.com/">
-    <meta property="og:title" content="Retro Games Collection">
-    <meta property="og:description" content="Classic retro arcade games collection with modern responsive design and touch controls.">
-    <meta property="og:image" content="https://retrogames.com/images/collection.jpg">
-    
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://retrogames.com/">
-    <meta property="twitter:title" content="Retro Games Collection">
-    <meta property="twitter:description" content="Classic retro arcade games collection with modern responsive design and touch controls.">
-    <meta property="twitter:image" content="https://retrogames.com/images/collection.jpg">
-    
-    <title>🎮 Retro Games Collection</title>
-    
-    <!-- Core CSS -->
-    <link rel="stylesheet" href="core/base.css">
-    <link rel="stylesheet" href="core/components.css">
-    <link rel="stylesheet" href="core/responsive.css">
-    
-    <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="favicon.ico">
-    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-    
-    <!-- Structured Data -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      "name": "Retro Games Collection",
-      "description": "Classic retro arcade games collection with modern responsive design and touch controls.",
-      "url": "https://retrogames.com/",
-      "author": {
-        "@type": "Organization",
-        "name": "Retro Games Collection"
-      },
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
-    }
-    </script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080d">
+<meta name="description" content="Free retro arcade, puzzle and learning games that play in your browser — on desktop or phone.">
+<title>Retro Games</title>
+<link rel="icon" href="favicon.ico">
+<link rel="preload" href="assets/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/portal.css">
 </head>
 <body>
-    <!-- Skip to main content link for accessibility -->
-    <a href="#mainContent" class="sr-only sr-only-focusable">Skip to main content</a>
-    
-    <!-- Main Container -->
-    <div class="container">
-        <!-- Retro Neon Header -->
-        <header class="retro-header">
-            <div class="retro-logo">
-                <div class="logo-text">RETRO</div>
-                <div class="logo-text">GAMES</div>
-                <div class="logo-rocket">
-                    <div class="rocket-body"></div>
-                    <div class="rocket-nose"></div>
-                    <div class="rocket-flame"></div>
-                </div>
-            </div>
-        </header>
-        
-        <!-- Game Category Filters -->
-        <nav class="game-filters">
-            <button class="filter-btn arcade active" data-category="all">
-                <span class="filter-icon">🎮</span>
-                <span class="filter-text">ALL GAMES</span>
-            </button>
-            <button class="filter-btn arcade" data-category="arcade">
-                <span class="filter-icon">👻</span>
-                <span class="filter-text">ARCADE</span>
-            </button>
-            <button class="filter-btn puzzle" data-category="puzzle">
-                <span class="filter-icon">🧩</span>
-                <span class="filter-text">PUZZLE</span>
-            </button>
-            <button class="filter-btn math" data-category="math">
-                <span class="filter-icon">🔢</span>
-                <span class="filter-text">MATH</span>
-            </button>
-            <button class="filter-btn word" data-category="word">
-                <span class="filter-icon">📚</span>
-                <span class="filter-text">WORD</span>
-            </button>
-        </nav>
-        
-        <!-- Main Content -->
-        <main class="games-grid" id="mainContent">
-            <div class="game-card" data-game="chompy" data-category="arcade">
-                <div class="game-icon">👻</div>
-                <h3 class="game-title">CHOMPY</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🎮</span>
-                        <span class="detail-text">ARCADE</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">MEDIUM</span>
-                    </div>
-                </div>
-                <a href="games/chompy/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="block-stack" data-category="puzzle">
-                <div class="game-icon">🧩</div>
-                <h3 class="game-title">BLOCK STACK</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🧩</span>
-                        <span class="detail-text">PUZZLE</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">MEDIUM</span>
-                    </div>
-                </div>
-                <a href="games/block-stack/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="wormy" data-category="arcade">
-                <div class="game-icon">🐍</div>
-                <h3 class="game-title">WORMY</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🎮</span>
-                        <span class="detail-text">ARCADE</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">EASY</span>
-                    </div>
-                </div>
-                <a href="games/wormy/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="bubble-pop" data-category="puzzle">
-                <div class="game-icon">🫧</div>
-                <h3 class="game-title">BUBBLE POP</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🧩</span>
-                        <span class="detail-text">PUZZLE</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">EASY</span>
-                    </div>
-                </div>
-                <a href="games/bubble-pop/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="road-dash" data-category="arcade">
-                <div class="game-icon">🐸</div>
-                <h3 class="game-title">ROAD DASH</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🏃</span>
-                        <span class="detail-text">RACING</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">EASY</span>
-                    </div>
-                </div>
-                <a href="games/road-dash/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="paddle-ball" data-category="arcade">
-                <div class="game-icon">🏓</div>
-                <h3 class="game-title">PADDLE BALL</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🎮</span>
-                        <span class="detail-text">ARCADE</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">EASY</span>
-                    </div>
-                </div>
-                <a href="games/paddle-ball/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="number-defenders" data-category="math">
-                <div class="game-icon">🔢</div>
-                <h3 class="game-title">NUMBER DEFENDERS</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🔢</span>
-                        <span class="detail-text">MATH</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">MEDIUM</span>
-                    </div>
-                </div>
-                <a href="games/number-defenders/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="word-defenders" data-category="word">
-                <div class="game-icon">📚</div>
-                <h3 class="game-title">WORD DEFENDERS</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">📚</span>
-                        <span class="detail-text">WORD</span>
-                        </span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">MEDIUM</span>
-                    </div>
-                </div>
-                <a href="games/word-defenders/index.html" class="play-button">PLAY NOW</a>
-            </div>
-            
-            <div class="game-card" data-game="pipe-dream" data-category="puzzle">
-                <div class="game-icon">🔌</div>
-                <h3 class="game-title">PIPE DREAM</h3>
-                <div class="game-details">
-                    <div class="detail-item">
-                        <span class="detail-icon">🧩</span>
-                        <span class="detail-text">PUZZLE</span>
-                    </div>
-                    <div class="detail-item">
-                        <span class="detail-icon">⭐</span>
-                        <span class="detail-text">HARD</span>
-                    </div>
-                </div>
-                <a href="games/pipe-dream/index.html" class="play-button">PLAY NOW</a>
-            </div>
-        </main>
-        
-        <!-- Retro Arcade Footer -->
-        <footer class="retro-footer">
-            <div class="insert-coin">INSERT COIN TO PLAY</div>
-            <div class="footer-links">
-                <a href="#" class="footer-link">ABOUT</a>
-                <span class="separator">|</span>
-                <a href="#" class="footer-link">CONTACT</a>
-                <span class="separator">|</span>
-                <a href="#" class="footer-link">TERMS</a>
-            </div>
-        </footer>
-    </div>
-    
-    <!-- Core Scripts -->
-    <script type="module" src="core/responsive-utils.js"></script>
-    <script type="module" src="core/performance.js"></script>
-    
-    <!-- Service Worker Registration -->
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./core/serviceWorker.js')
-                    .then(registration => console.log('SW registered'))
-                    .catch(error => console.log('SW registration failed'));
-            });
-        }
-    </script>
-    
-    <!-- Retro Arcade JavaScript -->
-    <script>
-        // Game category filtering
-        document.addEventListener('DOMContentLoaded', function() {
-            const filterButtons = document.querySelectorAll('.filter-btn');
-            const gameCards = document.querySelectorAll('.game-card');
-            
-            filterButtons.forEach(button => {
-                button.addEventListener('click', function() {
-                    const category = this.getAttribute('data-category');
-                    
-                    // Update active button
-                    filterButtons.forEach(btn => btn.classList.remove('active'));
-                    this.classList.add('active');
-                    
-                    // Filter games
-                    gameCards.forEach(card => {
-                        if (category === 'all' || card.getAttribute('data-category') === category) {
-                            card.style.display = 'block';
-                            card.classList.add('fade-in');
-                        } else {
-                            card.style.display = 'none';
-                        }
-                    });
-                });
-            });
-            
-            // Add hover effects and click functionality to game cards
-            gameCards.forEach(card => {
-                card.addEventListener('mouseenter', function() {
-                    this.classList.add('hover');
-                });
-                
-                card.addEventListener('mouseleave', function() {
-                    this.classList.remove('hover');
-                });
-                
-                // Make entire card clickable
-                card.addEventListener('click', function(e) {
-                    // Don't trigger if clicking on the PLAY NOW button (it has its own link)
-                    if (e.target.classList.contains('play-button')) {
-                        return;
-                    }
-                    
-                    // Get the game URL from the PLAY NOW button
-                    const playButton = this.querySelector('.play-button');
-                    if (playButton && playButton.href) {
-                        window.location.href = playButton.href;
-                    }
-                });
-                
-                // Add cursor pointer to indicate clickable
-                card.style.cursor = 'pointer';
-            });
-        });
-        
-        // Collection analytics tracking
-        window.collectionAnalytics = {
-            collectionId: 'retro-games-collection',
-            collectionTitle: 'Retro Games Collection',
-            totalGames: 9,
-            startTime: Date.now()
-        };
-        
-        // Track collection view
-        window.addEventListener('load', () => {
-            if (typeof gtag !== 'undefined') {
-                gtag('event', 'collection_view', {
-                    collection_id: 'retro-games-collection',
-                    collection_title: 'Retro Games Collection',
-                    total_games: 9
-                });
-            }
-        });
-    </script>
+<div class="home">
+  <header class="home-head">
+    <h1 class="logo">RETRO <span>GAMES</span></h1>
+    <p class="tagline">Nine classic games. No downloads, no ads — play on your computer or phone.</p>
+  </header>
+  <nav class="filters" aria-label="Filter games">
+    <button class="chip" data-filter="all" aria-pressed="true">All</button>
+    <button class="chip" data-filter="arcade" aria-pressed="false">Arcade</button>
+    <button class="chip" data-filter="puzzle" aria-pressed="false">Puzzle</button>
+    <button class="chip" data-filter="learning" aria-pressed="false">Learning</button>
+    <button class="chip" data-filter="versus" aria-pressed="false">2 Player</button>
+  </nav>
+  <main class="grid">
+    <a class="card" href="games/chompy/index.html" data-cat="arcade" style="--accent:#ffd23d">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#05060b"/><path d="M8 8h48v4H12v16h-4z M56 36v20H36v-4h16V36z" fill="#4f7dff"/><path d="M24 32 L36 24 A14 14 0 1 0 36 40 Z" fill="#ffd23d"/><g fill="#ffd7b0"><rect x="38" y="31" width="3" height="3"/><rect x="44" y="31" width="3" height="3"/></g><path d="M48 40v-7a6 6 0 0 1 12 0v7l-2-2-2 2-2-2-2 2-2-2z" fill="#ff3b3b"/><g fill="#fff"><rect x="50" y="31" width="3" height="3"/><rect x="55" y="31" width="3" height="3"/></g></svg></div>
+      <h2>Chompy</h2>
+      <p>Eat every dot and dodge the ghosts. Three mazes to master.</p>
+      <div class="meta"><span class="tag">Arcade</span><span class="best" data-best="chompy"></span></div>
+    </a>
+    <a class="card" href="games/block-stack/index.html" data-cat="puzzle" style="--accent:#b06bff">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#05060b"/><g stroke="#05060b" stroke-width="1"><rect x="8" y="44" width="12" height="12" fill="#3de1ff"/><rect x="20" y="44" width="12" height="12" fill="#3de1ff"/><rect x="32" y="44" width="12" height="12" fill="#ff4f6a"/><rect x="44" y="44" width="12" height="12" fill="#ff4f6a"/><rect x="8" y="32" width="12" height="12" fill="#39ff7a"/><rect x="44" y="32" width="12" height="12" fill="#ff4f6a"/><rect x="20" y="8" width="12" height="12" fill="#b06bff"/><rect x="8" y="20" width="12" height="12" fill="#b06bff"/><rect x="20" y="20" width="12" height="12" fill="#b06bff"/><rect x="32" y="20" width="12" height="12" fill="#b06bff"/></g></svg></div>
+      <h2>Block Stack</h2>
+      <p>Rotate and drop the blocks. Fill a row to clear it.</p>
+      <div class="meta"><span class="tag">Puzzle</span><span class="best" data-best="block-stack"></span></div>
+    </a>
+    <a class="card" href="games/wormy/index.html" data-cat="arcade" style="--accent:#39ff7a">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#05060b"/><g fill="#39ff7a"><rect x="8" y="40" width="8" height="8"/><rect x="16" y="40" width="8" height="8"/><rect x="24" y="40" width="8" height="8"/><rect x="24" y="32" width="8" height="8"/><rect x="24" y="24" width="8" height="8"/><rect x="32" y="24" width="8" height="8"/></g><rect x="40" y="24" width="8" height="8" fill="#b6ffcf"/><circle cx="52" cy="44" r="5" fill="#ff4f6a"/></svg></div>
+      <h2>Wormy</h2>
+      <p>Steer a hungry worm. Eat, grow, and don’t bite yourself.</p>
+      <div class="meta"><span class="tag">Arcade</span><span class="best" data-best="wormy"></span></div>
+    </a>
+    <a class="card" href="games/bubble-pop/index.html" data-cat="arcade" style="--accent:#3de1ff">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#05060b"/><circle cx="14" cy="14" r="7" fill="#ff4f6a"/><circle cx="30" cy="14" r="7" fill="#ffd23d"/><circle cx="46" cy="14" r="7" fill="#39ff7a"/><circle cx="22" cy="27" r="7" fill="#3de1ff"/><circle cx="38" cy="27" r="7" fill="#b06bff"/><circle cx="36" cy="44" r="3" fill="#fff"/><rect x="20" y="52" width="24" height="4" rx="2" fill="#3de1ff"/></svg></div>
+      <h2>Bubble Pop</h2>
+      <p>Bounce the ball and pop every bubble on the screen.</p>
+      <div class="meta"><span class="tag">Arcade</span><span class="best" data-best="bubble-pop"></span></div>
+    </a>
+    <a class="card" href="games/road-dash/index.html" data-cat="arcade" style="--accent:#39ff7a">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#15151c"/><rect y="0" width="64" height="22" fill="#0a2a6b"/><rect x="6" y="7" width="26" height="8" rx="4" fill="#8a5a2b"/><rect y="22" width="64" height="8" fill="#4a2a7a"/><rect x="4" y="36" width="14" height="9" rx="2" fill="#ff4f9a"/><rect x="40" y="48" width="14" height="9" rx="2" fill="#ffd23d"/><g fill="#39ff7a"><ellipse cx="32" cy="27" rx="5" ry="6"/></g></svg></div>
+      <h2>Road Dash</h2>
+      <p>Hop across the road and river. Fill all five lily pads.</p>
+      <div class="meta"><span class="tag">Arcade</span><span class="best" data-best="road-dash"></span></div>
+    </a>
+    <a class="card" href="games/paddle-ball/index.html" data-cat="versus" style="--accent:#ff4f9a">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#05060b"/><rect x="18" y="8" width="24" height="5" rx="2" fill="#ff4f9a"/><rect x="24" y="51" width="24" height="5" rx="2" fill="#39ff7a"/><g fill="#2a2350"><rect x="4" y="31" width="8" height="2"/><rect x="18" y="31" width="8" height="2"/><rect x="32" y="31" width="8" height="2"/><rect x="46" y="31" width="8" height="2"/></g><circle cx="38" cy="22" r="4" fill="#fff"/></svg></div>
+      <h2>Paddle Ball</h2>
+      <p>Classic table tennis — play the computer or a friend.</p>
+      <div class="meta"><span class="tag">2 Player</span><span class="best" data-best="paddle-ball"></span></div>
+    </a>
+    <a class="card" href="games/number-defenders/index.html" data-cat="learning" style="--accent:#ffd23d">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#04040c"/><rect x="8" y="10" width="28" height="13" rx="5" fill="#0f1530" stroke="#3de1ff" stroke-width="2"/><text x="22" y="20" font-family="monospace" font-weight="bold" font-size="9" fill="#3de1ff" text-anchor="middle">3+4</text><rect x="32" y="28" width="26" height="13" rx="5" fill="#0f1530" stroke="#ff9a3d" stroke-width="2"/><text x="45" y="38" font-family="monospace" font-weight="bold" font-size="9" fill="#ff9a3d" text-anchor="middle">9-2</text><path d="M24 56l5-7h8l5 7z M31 42h4v8h-4z" fill="#ffd23d"/><path d="M33 42 L22 23" stroke="#3de1ff" stroke-width="2"/></svg></div>
+      <h2>Number Defenders</h2>
+      <p>Type the answers to blast the falling sums.</p>
+      <div class="meta"><span class="tag">Learning</span><span class="best" data-best="number-defenders"></span></div>
+    </a>
+    <a class="card" href="games/word-defenders/index.html" data-cat="learning" style="--accent:#3de1ff">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#04040c"/><rect x="6" y="10" width="30" height="13" rx="5" fill="#0f1530" stroke="#39ff7a" stroke-width="2"/><text x="21" y="20" font-family="monospace" font-weight="bold" font-size="9" fill="#39ff7a" text-anchor="middle">CAT</text><rect x="30" y="28" width="28" height="13" rx="5" fill="#0f1530" stroke="#ff4f9a" stroke-width="2"/><text x="44" y="38" font-family="monospace" font-weight="bold" font-size="9" fill="#ff4f9a" text-anchor="middle">SUN</text><path d="M24 56l5-7h8l5 7z M31 42h4v8h-4z" fill="#3de1ff"/></svg></div>
+      <h2>Word Defenders</h2>
+      <p>Spell the falling words to defend the base.</p>
+      <div class="meta"><span class="tag">Learning</span><span class="best" data-best="word-defenders"></span></div>
+    </a>
+    <a class="card" href="games/pipe-dream/index.html" data-cat="puzzle learning" style="--accent:#3de1ff">
+      <div class="art"><svg viewBox="0 0 64 64" aria-hidden="true" shape-rendering="crispEdges"><rect width="64" height="64" fill="#050a14"/><path d="M4 20 H22 V44 H42 V20 H58" fill="none" stroke="#4a5f9e" stroke-width="8" stroke-linejoin="round"/><path d="M4 20 H22 V44 H34" fill="none" stroke="#3de1ff" stroke-width="3" stroke-linejoin="round"/><text x="22" y="16" font-family="monospace" font-weight="bold" font-size="9" fill="#ffd23d" text-anchor="middle">3</text><text x="42" y="57" font-family="monospace" font-weight="bold" font-size="9" fill="#ff9ad0" text-anchor="middle">+</text><text x="50" y="12" font-family="monospace" font-weight="bold" font-size="9" fill="#ffd23d" text-anchor="middle">=8</text></svg></div>
+      <h2>Pipe Dream</h2>
+      <p>Lay a pipe through numbers to hit the target sum.</p>
+      <div class="meta"><span class="tag">Puzzle</span><span class="best" data-best="pipe-dream"></span></div>
+    </a>
+  </main>
+  <p class="home-foot">Best scores are saved on this device.</p>
+</div>
+<script>
+  // Filters
+  const chips = document.querySelectorAll('.chip');
+  chips.forEach(c => c.addEventListener('click', () => {
+    chips.forEach(x => x.setAttribute('aria-pressed', x === c));
+    document.querySelectorAll('.card').forEach(card => {
+      card.hidden = c.dataset.filter !== 'all' && !card.dataset.cat.split(' ').includes(c.dataset.filter);
+    });
+  }));
+  // Best scores saved by each game
+  document.querySelectorAll('[data-best]').forEach(el => {
+    try { const b = JSON.parse(localStorage.getItem('rg:' + el.dataset.best + ':best')); if (b) el.textContent = '★ ' + b; } catch {}
+  });
+  // Remove the service worker the old version of this site registered.
+  navigator.serviceWorker?.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+</script>
 </body>
 </html>
